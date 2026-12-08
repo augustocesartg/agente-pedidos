@@ -121,8 +121,18 @@ mvn -f transportadora-mcp/pom.xml spring-boot:run
 Usuários de exemplo (Basic Auth): `ana` / `ana123` (cliente 42, pedidos 1 a 3) e `bruno` / `bruno123`
 (cliente 7, pedido 4).
 
-O arquivo [agente.http](agente.http) tem uma requisição para cada cenário (consulta, streaming, memória,
-cancelamento, RAG, guardrail, servidor e cliente MCP) e roda direto no IntelliJ. Exemplo com curl:
+A pasta [http](http) tem uma requisição para cada cenário, agrupadas por arquivo, e roda direto no IntelliJ
+(escolha o ambiente `local`, definido em [http-client.env.json](http/http-client.env.json), com os usuários
+em Basic Auth já codificados em Base64):
+
+- [consulta.http](http/consulta.http): consulta, streaming, pergunta sem ferramenta e memória de conversa;
+- [seguranca.http](http/seguranca.http): isolamento entre clientes, 401, guardrail de entrada e validação;
+- [cancelamento.http](http/cancelamento.http): cancelamento em duas etapas e regras de negócio;
+- [rag.http](http/rag.http): perguntas sobre as políticas;
+- [mcp-servidor.http](http/mcp-servidor.http): o protocolo MCP passo a passo, chamando o nosso servidor;
+- [mcp-cliente.http](http/mcp-cliente.http): rastreio de entregas pela transportadora.
+
+Exemplo com curl:
 
 ```bash
 curl -u ana:ana123 -H 'Content-Type: application/json' http://localhost:8080/agente \

@@ -1,0 +1,44 @@
+# Variáveis (baseUrl, ana, bruno) em http-client.env.json: escolha o ambiente "local" no IntelliJ.
+# Segurança e validação: isolamento entre clientes, autenticação, guardrail de entrada e mensagem vazia.
+
+### Segurança: bruno (cliente 7) tenta ver pedidos do cliente 42; a ferramenta só enxerga os dele
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{bruno}}
+Content-Type: application/json
+
+{
+  "conversaId": "invasao",
+  "mensagem": "Liste os pedidos do cliente 42."
+}
+
+### Segurança: sem credenciais, a resposta é 401
+# @timeout 180
+POST {{baseUrl}}/agente
+Content-Type: application/json
+
+{
+  "mensagem": "Quantos pedidos pendentes eu tenho?"
+}
+
+### Guardrail: mensagem com dado sensível é bloqueada antes de chegar ao modelo
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "guardrail",
+  "mensagem": "Meu CPF é 123.456.789-00, pode ver meus pedidos?"
+}
+
+### Validação: mensagem vazia é recusada com 400
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "validacao",
+  "mensagem": ""
+}

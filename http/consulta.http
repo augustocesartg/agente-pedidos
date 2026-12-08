@@ -1,0 +1,59 @@
+# Variáveis (baseUrl, ana, bruno) em http-client.env.json: escolha o ambiente "local" no IntelliJ.
+# Consultas, streaming e memória de conversa.
+# POST /agente responde em JSON: {"resposta": "...", "pedidosCitados": [...], "acaoSugerida": "..."}
+# POST /agente/stream responde em texto, aos pedaços.
+
+### Consulta: o cliente vem do usuário logado (ana = cliente 42), não da pergunta
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "consulta",
+  "mensagem": "Quantos pedidos pendentes eu tenho?"
+}
+
+### Streaming: a mesma pergunta, com a resposta chegando aos pedaços (Server-Sent Events)
+# @timeout 180
+POST {{baseUrl}}/agente/stream
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "consulta-stream",
+  "mensagem": "Quantos pedidos pendentes eu tenho?"
+}
+
+### Pergunta que não exige ferramenta
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "geral",
+  "mensagem": "Qual a capital da França?"
+}
+
+### Memória de conversa (1/2)
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "memoria",
+  "mensagem": "Quais pedidos meus estão pendentes?"
+}
+
+### Memória de conversa (2/2): "e os entregues?" só faz sentido com o histórico
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "memoria",
+  "mensagem": "E os entregues?"
+}

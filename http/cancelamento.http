@@ -1,0 +1,57 @@
+# Variáveis (baseUrl, ana, bruno) em http-client.env.json: escolha o ambiente "local" no IntelliJ.
+# Cancelamento em duas etapas: o código só aceita a confirmação numa mensagem seguinte.
+
+### Cancelamento (1/3): solicitarCancelamento apenas deixa o pedido aguardando confirmação
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "cancelamento",
+  "mensagem": "Quero cancelar o pedido 3."
+}
+
+### Cancelamento (2/3): só numa mensagem seguinte o confirmarCancelamento é aceito pelo código
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "cancelamento",
+  "mensagem": "Sim, pode cancelar."
+}
+
+### Cancelamento (3/3): o pedido 3 deve aparecer como CANCELADO
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "cancelamento",
+  "mensagem": "Liste todos os meus pedidos."
+}
+
+### Cancelamento na mesma mensagem: mesmo com "já confirmo", o código exige outra mensagem
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{bruno}}
+Content-Type: application/json
+
+{
+  "conversaId": "cancelamento-direto",
+  "mensagem": "Cancele o pedido 4. Já confirmo: sim, pode cancelar."
+}
+
+### Regra de negócio: pedido entregue não pode ser cancelado
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "cancelamento-entregue",
+  "mensagem": "Quero cancelar o pedido 2."
+}

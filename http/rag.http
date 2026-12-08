@@ -1,0 +1,46 @@
+# Variáveis (baseUrl, ana, bruno) em http-client.env.json: escolha o ambiente "local" no IntelliJ.
+# RAG: respostas que dependem das políticas da loja.
+
+### RAG: resposta que só existe na política de trocas
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "rag-1",
+  "mensagem": "Recebi um produto há 10 dias e me arrependi. Posso trocar?"
+}
+
+### RAG: outra seção da política (frete)
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "rag-2",
+  "mensagem": "Na troca por defeito, quem paga o frete?"
+}
+
+### RAG + ferramenta: precisa do status do pedido (ferramenta) e da regra de troca (política)
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "rag-3",
+  "mensagem": "O pedido 1 pode ser trocado?"
+}
+
+### RAG sem resposta: a política não cobre o assunto
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "rag-4",
+  "mensagem": "Vocês aceitam troca em loja física?"
+}

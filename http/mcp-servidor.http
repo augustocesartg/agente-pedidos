@@ -1,0 +1,67 @@
+# Variáveis (baseUrl, ana, bruno) em http-client.env.json: escolha o ambiente "local" no IntelliJ.
+
+# --- Servidor MCP (Streamable HTTP em /mcp): expõe só a consultarPolitica ---
+# Um cliente MCP faz initialize, avisa que terminou (notifications/initialized) e então lista e chama ferramentas.
+# O Mcp-Session-Id devolvido no initialize identifica a sessão nas chamadas seguintes.
+
+### MCP (1/4): initialize; guarda o Mcp-Session-Id para as próximas chamadas
+POST {{baseUrl}}/mcp
+Authorization: {{ana}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "initialize",
+  "params": {
+    "protocolVersion": "2025-06-18",
+    "capabilities": {},
+    "clientInfo": { "name": "intellij-http", "version": "1.0" }
+  }
+}
+
+> {% client.global.set("mcpSessao", response.headers.valueOf("Mcp-Session-Id")); %}
+
+### MCP (2/4): o cliente avisa que terminou a inicialização (resposta 202, sem corpo)
+POST {{baseUrl}}/mcp
+Authorization: {{ana}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+Mcp-Session-Id: {{mcpSessao}}
+
+{
+  "jsonrpc": "2.0",
+  "method": "notifications/initialized"
+}
+
+### MCP (3/4): lista as ferramentas; só consultarPolitica aparece, as de pedido ficam de fora
+POST {{baseUrl}}/mcp
+Authorization: {{ana}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+Mcp-Session-Id: {{mcpSessao}}
+
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/list"
+}
+
+### MCP (4/4): chama a ferramenta diretamente, sem passar pelo modelo
+# @timeout 180
+POST {{baseUrl}}/mcp
+Authorization: {{ana}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+Mcp-Session-Id: {{mcpSessao}}
+
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": {
+    "name": "consultarPolitica",
+    "arguments": { "pergunta": "Quem paga o frete na troca por defeito?" }
+  }
+}

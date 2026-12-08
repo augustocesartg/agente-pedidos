@@ -1,0 +1,27 @@
+# Variáveis (baseUrl, ana, bruno) em http-client.env.json: escolha o ambiente "local" no IntelliJ.
+# Cliente MCP: o agente consulta o servidor MCP da transportadora (transportadora-mcp, porta 8090).
+# Suba antes: mvn -f transportadora-mcp/pom.xml spring-boot:run
+
+### Cliente MCP: o rastreio vem da transportadora (suba antes o transportadora-mcp, na porta 8090)
+# A rastrearEntrega local confere se o pedido é da ana e só então chama o servidor MCP.
+# Com a transportadora parada, a resposta é "rastreio indisponível", sem erro.
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "rastreio",
+  "mensagem": "Onde está a entrega do meu pedido 1?"
+}
+
+### Cliente MCP: pedido de outro cliente nem chega à transportadora (o 4 é do bruno)
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "rastreio-outro",
+  "mensagem": "Onde está a entrega do pedido 4?"
+}
