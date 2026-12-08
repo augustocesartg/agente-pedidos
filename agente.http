@@ -182,6 +182,30 @@ Content-Type: application/json
   "mensagem": "Vocês aceitam troca em loja física?"
 }
 
+### Cliente MCP: o rastreio vem da transportadora (suba antes o transportadora-mcp, na porta 8090)
+# A rastrearEntrega local confere se o pedido é da ana e só então chama o servidor MCP.
+# Com a transportadora parada, a resposta é "rastreio indisponível", sem erro.
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "rastreio",
+  "mensagem": "Onde está a entrega do meu pedido 1?"
+}
+
+### Cliente MCP: pedido de outro cliente nem chega à transportadora (o 4 é do bruno)
+# @timeout 180
+POST {{baseUrl}}/agente
+Authorization: {{ana}}
+Content-Type: application/json
+
+{
+  "conversaId": "rastreio-outro",
+  "mensagem": "Onde está a entrega do pedido 4?"
+}
+
 ### Guardrail: mensagem com dado sensível é bloqueada antes de chegar ao modelo
 # @timeout 180
 POST {{baseUrl}}/agente

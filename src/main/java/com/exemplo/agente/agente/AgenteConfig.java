@@ -16,6 +16,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import com.exemplo.agente.agente.ferramentas.EntregaTools;
 import com.exemplo.agente.agente.ferramentas.FerramentaRegistrada;
 import com.exemplo.agente.agente.ferramentas.PedidoTools;
 import com.exemplo.agente.agente.guardrail.GuardrailEntrada;
@@ -33,7 +34,7 @@ class AgenteConfig {
 
     @Bean
     ChatClient chatClientDoAgente(ChatClient.Builder builder, AgenteProperties propriedades,
-                                  List<EstrategiaRag> estrategias, Prompts prompts, PedidoTools pedidoTools,
+                                  List<EstrategiaRag> estrategias, Prompts prompts, PedidoTools pedidoTools, EntregaTools entregaTools,
                                   GuardrailEntrada guardrailEntrada, ChatMemory chatMemory) {
         EstrategiaRag rag = estrategias.stream()
             .filter(e -> e.modo() == propriedades.rag().modo())
@@ -45,7 +46,7 @@ class AgenteConfig {
         String sistema = prompts.template("agente/sistema")
             .render(Map.of("instrucoes_politicas", prompts.texto(rag.promptDasPoliticas()).strip()));
 
-        List<Object> ferramentas = new ArrayList<>(List.of(pedidoTools));
+        List<Object> ferramentas = new ArrayList<>(List.of(pedidoTools, entregaTools));
         ferramentas.addAll(rag.ferramentas());
 
         List<Advisor> advisors = new ArrayList<>(List.of(

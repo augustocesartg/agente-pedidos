@@ -114,6 +114,12 @@
             <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
         </dependency>
 
+        <!-- Cliente MCP: o agente usa ferramentas de outro sistema (a transportadora, em transportadora-mcp/) -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-client</artifactId>
+        </dependency>
+
         <!-- Autenticação: o cliente vem do usuário logado, não da pergunta -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

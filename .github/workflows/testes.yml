@@ -23,6 +23,8 @@ jobs:
           java-version: "21"
           cache: maven
       - run: mvn -B test
+      # O servidor MCP da transportadora é um projeto à parte, com os seus próprios testes
+      - run: mvn -B test -f transportadora-mcp/pom.xml
 
   com-modelo:
     if: github.event_name == 'workflow_dispatch' && inputs.com-modelo

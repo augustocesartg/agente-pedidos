@@ -31,6 +31,7 @@ embeddings, Postgres com pgvector, Zipkin, Testcontainers.
 | Configuração tipada e validada | [AgenteProperties](src/main/java/com/exemplo/agente/agente/AgenteProperties.java) |
 | Limite de perguntas por usuário (429 com `Retry-After`) | [LimiteDeUso](src/main/java/com/exemplo/agente/web/LimiteDeUso.java) |
 | Servidor MCP expondo a consulta às políticas | [McpConfig](src/main/java/com/exemplo/agente/mcp/McpConfig.java) |
+| Cliente MCP consumindo outro sistema (a transportadora), atrás de uma ferramenta local que confere o dono do pedido | [EntregaTools](src/main/java/com/exemplo/agente/agente/ferramentas/EntregaTools.java), [ClienteTransportadora](src/main/java/com/exemplo/agente/transportadora/ClienteTransportadora.java), [transportadora-mcp](transportadora-mcp) |
 | Erros no formato RFC 9457 (problem+json) | [TratamentoDeErros](src/main/java/com/exemplo/agente/web/TratamentoDeErros.java) |
 | Métricas (tokens, latência, ferramentas, guardrails, reserva) e tracing | [MetricasAgente](src/main/java/com/exemplo/agente/observabilidade/MetricasAgente.java), Zipkin |
 | Testes sem modelo (rápidos) e com modelo, incluindo avaliação com modelo como juiz | [src/test](src/test/java/com/exemplo/agente) |
@@ -42,7 +43,7 @@ Pacotes por funcionalidade, não por camada (`controller`, `service`...): o que 
 ```
 com.exemplo.agente
 ├── agente/              o agente: fluxo da pergunta, montagem do ChatClient, configuração, prompts
-│   ├── ferramentas/     ferramentas de pedido e o registro das chamadas (Decorator)
+│   ├── ferramentas/     ferramentas de pedido e de entrega, e o registro das chamadas (Decorator)
 │   ├── guardrail/       guardrail de entrada e regras sobre a resposta (Chain of Responsibility)
 │   ├── modelo/          o provedor (interface + Gemini), falhas passageiras, reserva
 │   └── rag/             modos de RAG (Strategy), busca e ferramenta de políticas
@@ -50,8 +51,12 @@ com.exemplo.agente
 ├── ingestao/            um leitor por formato e o repositório dos trechos no pgvector
 ├── web/                 HTTP: controller (resolve o cliente logado), erros, limite de uso
 ├── seguranca/           usuários e o cliente de cada um
+├── transportadora/      cliente MCP do sistema da transportadora (o único que conhece o protocolo)
 ├── mcp/  observabilidade/
 ```
+
+O [transportadora-mcp](transportadora-mcp) é um projeto separado, que faz o papel do sistema de outra empresa:
+um servidor MCP com a ferramenta `rastrearEntrega`, com dados fixos para os pedidos 1 a 4.
 
 As dependências apontam para dentro: `web` usa `agente`, `agente` usa `pedido`, e `pedido` não usa ninguém.
 O agente recebe o cliente como valor simples (`ClienteAtendido`) e não conhece o Spring Security; só o
@@ -83,6 +88,7 @@ flowchart TD
     E <--> F[Gemini]
     E <--> G[buscarPedidos / solicitarCancelamento / confirmarCancelamento]
     E <--> H[consultarPolitica: busca no pgvector]
+    E <--> T[rastrearEntrega: confere o dono e chama a transportadora via MCP]
     E --> I{Falha passageira?}
     I -- sim --> J[Repete no modelo reserva]
     I -- não --> K[Guardrail de saída]
@@ -105,11 +111,18 @@ O `spring-boot-docker-compose` sobe o Postgres (pgvector) e o Zipkin do [compose
 Na primeira subida, os documentos de política são lidos, divididos em trechos e gravados como vetores;
 nas seguintes, só os arquivos alterados são reprocessados.
 
+Para o rastreio de entregas, suba também a transportadora, em outro terminal (porta 8090; endereço
+em `TRANSPORTADORA_URL`). Sem ela, o agente funciona e só responde que o rastreio está indisponível:
+
+```bash
+mvn -f transportadora-mcp/pom.xml spring-boot:run
+```
+
 Usuários de exemplo (Basic Auth): `ana` / `ana123` (cliente 42, pedidos 1 a 3) e `bruno` / `bruno123`
 (cliente 7, pedido 4).
 
 O arquivo [agente.http](agente.http) tem uma requisição para cada cenário (consulta, streaming, memória,
-cancelamento, RAG, guardrail, MCP) e roda direto no IntelliJ. Exemplo com curl:
+cancelamento, RAG, guardrail, servidor e cliente MCP) e roda direto no IntelliJ. Exemplo com curl:
 
 ```bash
 curl -u ana:ana123 -H 'Content-Type: application/json' http://localhost:8080/agente \
@@ -156,10 +169,12 @@ Em [application.properties](src/main/resources/application.properties), lidas pe
 ```bash
 mvn test            # rápidos: modelo simulado (Mockito), banco no Testcontainers; não precisa de chave
 mvn test -Pmodelo   # com o Gemini de verdade: lentos, gastam cota, precisam de GEMINI_API_KEY
+mvn test -f transportadora-mcp/pom.xml   # o servidor MCP da transportadora, chamado por um cliente MCP de verdade
 ```
 
 - **Rápidos:** API (401, 400, guardrail, MCP), ferramentas e isolamento entre clientes, modelo reserva
-  com erros simulados, `acaoSugerida`, guardrail de saída, ingestão, prompts e limite de uso.
+  com erros simulados, `acaoSugerida`, guardrail de saída, ingestão, prompts, limite de uso e o
+  rastreio (pedido de outro cliente não chega à transportadora; transportadora fora do ar vira orientação).
 - **Com modelo** (`@Tag("modelo")`):
   - [AgenteComModeloTest](src/test/java/com/exemplo/agente/AgenteComModeloTest.java): cenários de segurança e
     de cancelamento conferidos no banco, não no texto;
@@ -169,7 +184,7 @@ mvn test -Pmodelo   # com o Gemini de verdade: lentos, gastam cota, precisam de 
   - [ModeloReservaComModeloTest](src/test/java/com/exemplo/agente/ModeloReservaComModeloTest.java): garante que
     o modelo reserva chama as ferramentas em vez de responder de memória.
 
-O CI ([.github/workflows/testes.yml](.github/workflows/testes.yml)) roda os testes rápidos em todo push.
+O CI ([.github/workflows/testes.yml](.github/workflows/testes.yml)) roda os testes rápidos dos dois projetos em todo push.
 Os testes com modelo rodam só quando disparados à mão na aba Actions, com o secret `GEMINI_API_KEY`.
 
 ## Decisões e lições aprendidas
@@ -186,6 +201,14 @@ Os testes com modelo rodam só quando disparados à mão na aba Actions, com o s
   é conferida contra o banco antes de sair. Resposta de política sem `consultarPolitica` vira nova
   tentativa e, depois, "fale com o atendimento". O streaming fica sem essa conferência: o texto sai
   antes de estar completo.
+- **Ferramenta de terceiro passa por um adaptador local.** As ferramentas do servidor MCP da
+  transportadora não vão direto para o modelo (`spring.ai.mcp.client.toolcallback.enabled=false`): ela
+  aceita qualquer número de pedido. A `rastrearEntrega` local confere o dono pelo `ToolContext` e só então
+  chama o servidor, como as ferramentas de pedido. Isso também impede o nosso servidor MCP de
+  reexpor as ferramentas da transportadora.
+- **Conteúdo remoto é dado, não instrução.** O texto da transportadora volta ao modelo com o aviso de
+  que é só informação da entrega (contra prompt injection vinda de outro sistema), e a transportadora
+  fora do ar vira uma orientação ("rastreio indisponível"), não um erro da pergunta inteira.
 - **Chaves só em variáveis de ambiente** (e em secrets no CI).
 
 **Modelo**
@@ -229,6 +252,7 @@ Ficaram de fora por acrescentar infraestrutura sem ensinar algo novo de IA:
 - Flyway para versionar o banco;
 - guardrail no streaming (conferir o texto em blocos antes de enviar);
 - gravar na memória a resposta que o cliente recebeu quando o guardrail a troca;
-- multimodal (foto do produto com defeito), cliente MCP, roteamento entre agentes, página de chat e
+- autenticação entre o agente e a transportadora (no exemplo, o servidor MCP é aberto);
+- multimodal (foto do produto com defeito), roteamento entre agentes, página de chat e
   cache de contexto do Gemini.
 
