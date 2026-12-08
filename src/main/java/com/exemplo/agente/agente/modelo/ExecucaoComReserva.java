@@ -22,10 +22,12 @@ public class ExecucaoComReserva {
     private static final Logger log = LoggerFactory.getLogger(ExecucaoComReserva.class);
 
     private final AgenteProperties.Modelo config;
+    private final ProvedorDoModelo provedor;
     private final MetricasAgente metricas;
 
-    public ExecucaoComReserva(AgenteProperties propriedades, MetricasAgente metricas) {
+    public ExecucaoComReserva(AgenteProperties propriedades, ProvedorDoModelo provedor, MetricasAgente metricas) {
         this.config = propriedades.modelo();
+        this.provedor = provedor;
         this.metricas = metricas;
     }
 
@@ -54,7 +56,7 @@ public class ExecucaoComReserva {
     }
 
     private boolean podeUsarReserva(Throwable erro) {
-        return config.temReserva() && FalhasDoModelo.passageira(erro);
+        return config.temReserva() && provedor.falhaPassageira(erro);
     }
 
     private void avisarTroca(Throwable erro) {

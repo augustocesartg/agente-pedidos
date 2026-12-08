@@ -5,7 +5,6 @@ import java.util.List;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.ai.rag.generation.augmentation.ContextualQueryAugmenter;
 import org.springframework.ai.rag.preretrieval.query.expansion.MultiQueryExpander;
@@ -16,6 +15,7 @@ import org.springframework.stereotype.Component;
 
 import com.exemplo.agente.agente.AgenteProperties;
 import com.exemplo.agente.agente.Prompts;
+import com.exemplo.agente.agente.modelo.ProvedorDoModelo;
 
 /**
  * RAG modular (modo "avancado"): a pergunta passa por um pipeline antes de chegar ao modelo principal.
@@ -37,12 +37,15 @@ class RagAvancado implements EstrategiaRag {
     private final BuscaPoliticas busca;
     private final Prompts prompts;
     private final String modeloTransformacao;
+    private final ProvedorDoModelo provedor;
 
-    RagAvancado(ChatModel chatModel, BuscaPoliticas busca, Prompts prompts, AgenteProperties propriedades) {
+    RagAvancado(ChatModel chatModel, BuscaPoliticas busca, Prompts prompts, AgenteProperties propriedades,
+                ProvedorDoModelo provedor) {
         this.chatModel = chatModel;
         this.busca = busca;
         this.prompts = prompts;
         this.modeloTransformacao = propriedades.rag().modeloTransformacao();
+        this.provedor = provedor;
     }
 
     @Override
@@ -58,7 +61,7 @@ class RagAvancado implements EstrategiaRag {
     @Override
     public List<Advisor> advisors() {
         ChatClient.Builder transformador = ChatClient.builder(chatModel)
-            .defaultOptions(GoogleGenAiChatOptions.builder().model(modeloTransformacao));
+            .defaultOptions(provedor.opcoesComModelo(modeloTransformacao));
 
         return List.of(RetrievalAugmentationAdvisor.builder()
             .queryTransformers(

@@ -23,7 +23,6 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
 import com.exemplo.agente.agente.RespostaAgente.AcaoSugerida;
 
@@ -34,6 +33,7 @@ import com.exemplo.agente.agente.ferramentas.FerramentasChamadas;
 import com.exemplo.agente.agente.guardrail.PedidosDeOutroCliente;
 import com.exemplo.agente.agente.guardrail.PoliticaSemConsulta;
 import com.exemplo.agente.agente.RespostaAgente;
+import com.exemplo.agente.agente.ClienteAtendido;
 
 /** A resposta do modelo é conferida antes de chegar ao cliente (ana é a cliente 42, dona dos pedidos 1 a 3). */
 class GuardrailSaidaTest extends TesteSemModelo {
@@ -136,7 +136,7 @@ class GuardrailSaidaTest extends TesteSemModelo {
     }
 
     private RespostaAgente perguntar(String mensagem) {
-        return agente.perguntar(conversa, mensagem, new UsernamePasswordAuthenticationToken("ana", null));
+        return agente.perguntar(conversa, mensagem, new ClienteAtendido("ana", 42L));
     }
 
     private void modeloResponde(String json) {

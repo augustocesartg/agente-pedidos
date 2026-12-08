@@ -4,10 +4,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.memory.ChatMemory;
-import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.stereotype.Component;
 
 import com.exemplo.agente.agente.modelo.ExecucaoComReserva;
+import com.exemplo.agente.agente.modelo.ProvedorDoModelo;
 import com.exemplo.agente.observabilidade.MetricasAgente;
 
 import reactor.core.publisher.Flux;
@@ -24,11 +24,14 @@ public class ChamadaAoModelo {
 
     private final ChatClient chatClient;
     private final ExecucaoComReserva reserva;
+    private final ProvedorDoModelo provedor;
     private final MetricasAgente metricas;
 
-    public ChamadaAoModelo(ChatClient chatClient, ExecucaoComReserva reserva, MetricasAgente metricas) {
+    public ChamadaAoModelo(ChatClient chatClient, ExecucaoComReserva reserva, ProvedorDoModelo provedor,
+                           MetricasAgente metricas) {
         this.chatClient = chatClient;
         this.reserva = reserva;
+        this.provedor = provedor;
         this.metricas = metricas;
     }
 
@@ -70,7 +73,7 @@ public class ChamadaAoModelo {
         ChatClient.ChatClientRequestSpec requisicao = chatClient.prompt();
         if (modelo != null) {
             // Troca só o modelo desta requisição; ferramentas, advisors e system prompt continuam os mesmos
-            requisicao = requisicao.options(GoogleGenAiChatOptions.builder().model(modelo));
+            requisicao = requisicao.options(provedor.opcoesComModelo(modelo));
         }
         return requisicao
             .user(mensagem)

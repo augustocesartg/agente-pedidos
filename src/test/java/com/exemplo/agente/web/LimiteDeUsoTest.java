@@ -2,6 +2,7 @@ package com.exemplo.agente.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 import java.time.Duration;
 
@@ -15,6 +16,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 import com.exemplo.agente.observabilidade.MetricasAgente;
 import com.exemplo.agente.RelogioDeTeste;
+import com.exemplo.agente.agente.modelo.ProvedorDoModelo;
 
 /** Teste de unidade puro, com um relógio que o teste avança. */
 class LimiteDeUsoTest {
@@ -85,7 +87,7 @@ class LimiteDeUsoTest {
             erro = e;
         }
 
-        ResponseEntity<ProblemDetail> resposta = new TratamentoDeErros().limiteExcedido(erro);
+        ResponseEntity<ProblemDetail> resposta = new TratamentoDeErros(mock(ProvedorDoModelo.class)).limiteExcedido(erro);
 
         assertThat(resposta.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
         assertThat(resposta.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("60");

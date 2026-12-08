@@ -12,12 +12,12 @@ import org.springframework.ai.retry.TransientAiException;
  * modelo inexistente, requisição malformada: outro modelo falharia igual, e o problema precisa aparecer).
  * O Spring AI embrulha o erro do SDK em outras exceções, por isso a causa é procurada na cadeia inteira.
  */
-public final class FalhasDoModelo {
+final class FalhasDoModelo {
 
     private FalhasDoModelo() {
     }
 
-    public static boolean passageira(Throwable erro) {
+    static boolean passageira(Throwable erro) {
         for (Throwable t = erro; t != null; t = t.getCause()) {
             if (t instanceof ApiException api) {
                 return api.code() == 429 || api.code() >= 500;   // cota esgotada ou instabilidade do provedor

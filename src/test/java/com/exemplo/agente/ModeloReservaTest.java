@@ -27,10 +27,10 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
 import com.exemplo.agente.agente.AgenteService;
 import com.exemplo.agente.agente.RespostaAgente;
+import com.exemplo.agente.agente.ClienteAtendido;
 
 /** A troca para o modelo reserva, com o modelo simulado falhando do jeito que o SDK do Gemini falha. */
 class ModeloReservaTest extends TesteSemModelo {
@@ -76,7 +76,7 @@ class ModeloReservaTest extends TesteSemModelo {
     }
 
     private RespostaAgente perguntar() {
-        return agente.perguntar(null, "Quantos pedidos eu tenho?", new UsernamePasswordAuthenticationToken("ana", null));
+        return agente.perguntar(null, "Quantos pedidos eu tenho?", new ClienteAtendido("ana", 42L));
     }
 
     @Test

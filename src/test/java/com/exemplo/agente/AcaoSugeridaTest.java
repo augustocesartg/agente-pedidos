@@ -14,13 +14,13 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
 import com.exemplo.agente.agente.RespostaAgente.AcaoSugerida;
 
 import com.exemplo.agente.agente.AgenteService;
 import com.exemplo.agente.pedido.CancelamentosPendentes;
 import com.exemplo.agente.agente.ContextoAgente;
+import com.exemplo.agente.agente.ClienteAtendido;
 
 /** CONFIRMAR_CANCELAMENTO vem do estado real da conversa, não da escolha do modelo. */
 class AcaoSugeridaTest extends TesteSemModelo {
@@ -43,7 +43,7 @@ class AcaoSugeridaTest extends TesteSemModelo {
     }
 
     private AcaoSugerida acaoDaResposta() {
-        return agente.perguntar(conversa, "Mensagem qualquer", new UsernamePasswordAuthenticationToken("ana", null))
+        return agente.perguntar(conversa, "Mensagem qualquer", new ClienteAtendido("ana", 42L))
             .acaoSugerida();
     }
 

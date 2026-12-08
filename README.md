@@ -22,10 +22,12 @@ embeddings, Postgres com pgvector, Zipkin, Testcontainers.
 | Streaming (Server-Sent Events) | [AgenteController](src/main/java/com/exemplo/agente/web/AgenteController.java) |
 | Memória de conversa no banco | `MessageChatMemoryAdvisor` + repositório JDBC |
 | RAG em três modos (Strategy): ferramenta, advisor e avançado | [rag](src/main/java/com/exemplo/agente/agente/rag), [BuscaPoliticas](src/main/java/com/exemplo/agente/agente/rag/BuscaPoliticas.java) |
-| Ingestão incremental de Markdown e PDF, com metadados para filtro | [IngestaoDocumentos](src/main/java/com/exemplo/agente/ingestao/IngestaoDocumentos.java), [documentos](src/main/resources/documentos) |
+| Ingestão incremental de Markdown e PDF, um leitor por formato (Strategy), sem transação longa | [ingestao](src/main/java/com/exemplo/agente/ingestao), [documentos](src/main/resources/documentos) |
 | Prompts em arquivos `.st` | [prompts](src/main/resources/prompts), [Prompts](src/main/java/com/exemplo/agente/agente/Prompts.java) |
 | Guardrail de entrada e regras sobre a resposta (Chain of Responsibility) | [guardrail](src/main/java/com/exemplo/agente/agente/guardrail) |
 | Falhar rápido e modelo reserva | [GeminiConfig](src/main/java/com/exemplo/agente/agente/modelo/GeminiConfig.java), [ExecucaoComReserva](src/main/java/com/exemplo/agente/agente/modelo/ExecucaoComReserva.java) |
+| Provedor do modelo isolado atrás de uma interface | [ProvedorDoModelo](src/main/java/com/exemplo/agente/agente/modelo/ProvedorDoModelo.java) |
+| Cliente logado resolvido na camada web, sem Spring Security no agente | [UsuarioDaLoja](src/main/java/com/exemplo/agente/seguranca/UsuarioDaLoja.java), [ClienteAtendido](src/main/java/com/exemplo/agente/agente/ClienteAtendido.java) |
 | Configuração tipada e validada | [AgenteProperties](src/main/java/com/exemplo/agente/agente/AgenteProperties.java) |
 | Limite de perguntas por usuário (429 com `Retry-After`) | [LimiteDeUso](src/main/java/com/exemplo/agente/web/LimiteDeUso.java) |
 | Servidor MCP expondo a consulta às políticas | [McpConfig](src/main/java/com/exemplo/agente/mcp/McpConfig.java) |
@@ -42,15 +44,18 @@ com.exemplo.agente
 ├── agente/              o agente: fluxo da pergunta, montagem do ChatClient, configuração, prompts
 │   ├── ferramentas/     ferramentas de pedido e o registro das chamadas (Decorator)
 │   ├── guardrail/       guardrail de entrada e regras sobre a resposta (Chain of Responsibility)
-│   ├── modelo/          o que é específico do Gemini: cliente, falhas passageiras, reserva
+│   ├── modelo/          o provedor (interface + Gemini), falhas passageiras, reserva
 │   └── rag/             modos de RAG (Strategy), busca e ferramenta de políticas
 ├── pedido/              domínio: Pedido, status, cancelamento em duas etapas. Não conhece o agente
-├── ingestao/            leitura dos documentos e gravação dos vetores
-├── web/                 HTTP: controller, erros, limite de uso
-├── seguranca/  mcp/  observabilidade/
+├── ingestao/            um leitor por formato e o repositório dos trechos no pgvector
+├── web/                 HTTP: controller (resolve o cliente logado), erros, limite de uso
+├── seguranca/           usuários e o cliente de cada um
+├── mcp/  observabilidade/
 ```
 
 As dependências apontam para dentro: `web` usa `agente`, `agente` usa `pedido`, e `pedido` não usa ninguém.
+O agente recebe o cliente como valor simples (`ClienteAtendido`) e não conhece o Spring Security; só o
+pacote `agente/modelo` conhece o Gemini.
 As regras de negócio (quem pode cancelar o quê e quando) ficam no domínio; as ferramentas só traduzem
 o resultado em orientação para o modelo, como um controller traduz para HTTP.
 
@@ -62,6 +67,8 @@ Padrões usados, cada um resolvendo um problema que existia no código:
   a resposta passa por cada regra na ordem do `@Order`. Uma regra nova é só mais um bean.
 - **Decorator** ([FerramentaRegistrada](src/main/java/com/exemplo/agente/agente/ferramentas/FerramentaRegistrada.java)): envolve todas as
   ferramentas para registrar a chamada. Antes, cada ferramenta precisava lembrar de se registrar.
+- **Strategy, de novo** ([LeitorDeDocumento](src/main/java/com/exemplo/agente/ingestao/LeitorDeDocumento.java)): um leitor por formato.
+  Um formato novo é um leitor novo, sem mexer na ingestão.
 - **Fábrica de bean** ([AgenteConfig](src/main/java/com/exemplo/agente/agente/AgenteConfig.java)): o `ChatClient` é montado uma vez, como bean;
   quem o usa não sabe como ele foi configurado.
 
@@ -205,6 +212,11 @@ Os testes com modelo rodam só quando disparados à mão na aba Actions, com o s
   gerado de usuário + conversa, que sempre cabe e não mistura usuários.
 - **Trocar o modelo de embeddings exige reindexar.** A ingestão guarda o modelo e o hash de cada
   arquivo e reprocessa sozinha quando algum muda.
+- **Chamada remota não fica dentro de transação.** Gerar embeddings é lento; uma transação aberta
+  durante isso segura uma conexão do banco. A ingestão grava a versão nova e só então apaga a antiga:
+  se a geração falhar, a antiga continua respondendo.
+- **Opcional enum em ferramenta:** o Gemini manda `""` para "sem filtro", e `""` não converte para enum.
+  A `buscarPedidos` recebe texto e converte de forma tolerante.
 - **Avaliação com modelo como juiz:** os avaliadores do Spring AI só aprovam quando o juiz responde
   exatamente "yes", então os prompts em português pedem YES ou NO.
 
@@ -220,10 +232,3 @@ Ficaram de fora por acrescentar infraestrutura sem ensinar algo novo de IA:
 - multimodal (foto do produto com defeito), cliente MCP, roteamento entre agentes, página de chat e
   cache de contexto do Gemini.
 
-Melhorias de estrutura que ficaram para depois:
-
-- ingestão com um leitor por formato (Strategy), o SQL do `vector_store` num repositório e os embeddings
-  gerados fora da transação do banco;
-- o que é específico do Gemini (`GoogleGenAiChatOptions` em `ChamadaAoModelo` e `RagAvancado`) atrás de uma
-  interface no pacote `agente/modelo`, para trocar de provedor mexendo num pacote só;
-- o controller resolvendo o cliente logado, para o `AgenteService` não depender do Spring Security.

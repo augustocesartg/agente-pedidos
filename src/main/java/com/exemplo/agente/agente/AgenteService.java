@@ -2,12 +2,10 @@ package com.exemplo.agente.agente;
 
 import java.util.List;
 
-import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
 import com.exemplo.agente.agente.guardrail.GuardrailEntrada;
 import com.exemplo.agente.agente.guardrail.PosProcessadorResposta;
-import com.exemplo.agente.seguranca.SecurityConfig;
 
 import reactor.core.publisher.Flux;
 
@@ -32,12 +30,12 @@ public class AgenteService {
     }
 
     /** Resposta completa, convertida para o record e conferida antes de sair. */
-    public RespostaAgente perguntar(String conversaId, String mensagem, Authentication usuario) {
+    public RespostaAgente perguntar(String conversaId, String mensagem, ClienteAtendido cliente) {
         if (guardrailEntrada.bloqueia(mensagem)) {
             return guardrailEntrada.respostaBloqueada();
         }
 
-        Turno turno = novoTurno(conversaId, mensagem, usuario);
+        Turno turno = novoTurno(conversaId, mensagem, cliente);
         RespostaAgente resposta = chamada.responder(turno, mensagem);
         for (PosProcessadorResposta posProcessador : posProcessadores) {
             resposta = posProcessador.processar(resposta, turno);
@@ -50,17 +48,14 @@ public class AgenteService {
      * Sem os pós-processadores: o texto sai antes de estar completo para ser conferido.
      * O guardrail de entrada é o SafeGuardAdvisor, na cadeia do ChatClient.
      */
-    public Flux<String> perguntarEmStreaming(String conversaId, String mensagem, Authentication usuario) {
-        return chamada.responderEmStreaming(novoTurno(conversaId, mensagem, usuario));
+    public Flux<String> perguntarEmStreaming(String conversaId, String mensagem, ClienteAtendido cliente) {
+        return chamada.responderEmStreaming(novoTurno(conversaId, mensagem, cliente));
     }
 
-    private static Turno novoTurno(String conversaId, String mensagem, Authentication usuario) {
+    private static Turno novoTurno(String conversaId, String mensagem, ClienteAtendido cliente) {
         String conversa = conversaId == null || conversaId.isBlank() ? CONVERSA_PADRAO : conversaId;
 
         // Tudo que identifica o cliente vem da autenticação, nunca do texto da pergunta
-        return new Turno(
-            SecurityConfig.CLIENTE_DO_USUARIO.get(usuario.getName()),
-            ContextoAgente.chaveDaConversa(usuario.getName(), conversa),
-            mensagem);
+        return new Turno(cliente.clienteId(), ContextoAgente.chaveDaConversa(cliente.usuario(), conversa), mensagem);
     }
 }

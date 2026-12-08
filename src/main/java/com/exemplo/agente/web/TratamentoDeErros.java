@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.ResourceAccessException;
 
 import com.exemplo.agente.agente.RespostaVaziaException;
-import com.exemplo.agente.agente.modelo.FalhasDoModelo;
+import com.exemplo.agente.agente.modelo.ProvedorDoModelo;
 
 /**
  * Transforma as falhas em respostas claras (RFC 9457, application/problem+json) em vez do 500 genérico.
@@ -27,6 +27,12 @@ import com.exemplo.agente.agente.modelo.FalhasDoModelo;
 public class TratamentoDeErros {
 
     private static final Logger log = LoggerFactory.getLogger(TratamentoDeErros.class);
+
+    private final ProvedorDoModelo provedor;
+
+    public TratamentoDeErros(ProvedorDoModelo provedor) {
+        this.provedor = provedor;
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ProblemDetail requisicaoInvalida(MethodArgumentNotValidException e) {
@@ -73,7 +79,7 @@ public class TratamentoDeErros {
     @ExceptionHandler(Exception.class)
     ProblemDetail erroInesperado(Exception e) {
         // O modelo principal e o reserva falharam por cota, instabilidade ou tempo esgotado
-        if (FalhasDoModelo.passageira(e)) {
+        if (provedor.falhaPassageira(e)) {
             log.warn("Modelos indisponíveis: {}", e.getMessage());
             return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "O assistente está indisponível no momento. Tente novamente em instantes.");

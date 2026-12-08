@@ -26,18 +26,17 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.evaluation.EvaluationRequest;
 import org.springframework.ai.evaluation.Evaluator;
-import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
 import com.exemplo.agente.agente.AgenteService;
-import com.exemplo.agente.agente.modelo.FalhasDoModelo;
 import com.exemplo.agente.pedido.PedidoRepository;
 import com.exemplo.agente.agente.rag.PoliticaTools;
 import com.exemplo.agente.agente.Prompts;
+import com.exemplo.agente.agente.ClienteAtendido;
+import com.exemplo.agente.agente.modelo.ProvedorDoModelo;
 
 /**
  * Avaliação do RAG com um modelo como juiz: em vez de procurar palavras na resposta, outro modelo
@@ -107,6 +106,9 @@ class AvaliacaoRagTest {
     @Autowired
     Prompts prompts;
 
+    @Autowired
+    ProvedorDoModelo provedor;
+
     @Value("${agente.avaliacao.modelo:gemini-3.5-flash}")
     String modeloJuiz;
 
@@ -129,7 +131,7 @@ class AvaliacaoRagTest {
             // Como o do agente, ele tem reserva: o nível gratuito devolve 503 em picos de demanda.
             for (String modelo : List.of(modeloJuiz, juizReserva)) {
                 ChatClient.Builder cliente = ChatClient.builder(chatModel)
-                    .defaultOptions(GoogleGenAiChatOptions.builder().model(modelo));
+                    .defaultOptions(provedor.opcoesComModelo(modelo));
                 juizes.put(modelo, new Juiz(
                     RelevancyEvaluator.builder()
                         .chatClientBuilder(cliente)
@@ -144,6 +146,22 @@ class AvaliacaoRagTest {
 
     record Juiz(Evaluator relevancia, Evaluator fidelidade) {}
 
+    /**
+     * O agente sem modelo disponível (cota esgotada no principal e no reserva) também não diz nada sobre
+     * a qualidade da resposta: o caso é pulado, como quando falta o juiz.
+     */
+    private String perguntarAoAgente(String conversa, String pergunta) {
+        try {
+            return agente.perguntar(conversa, pergunta, new ClienteAtendido("ana", 42L)).resposta();
+        }
+        catch (RuntimeException erro) {
+            if (provedor.falhaPassageira(erro)) {
+                throw new TestAbortedException("Agente sem modelo disponível: " + erro.getMessage(), erro);
+            }
+            throw erro;
+        }
+    }
+
     /** Pede o veredito ao juiz principal e, se ele estiver indisponível, ao reserva. */
     private boolean julgar(Function<Juiz, Evaluator> avaliador, EvaluationRequest pedido) {
         RuntimeException ultimoErro = null;
@@ -152,7 +170,7 @@ class AvaliacaoRagTest {
                 return avaliador.apply(juiz.getValue()).evaluate(pedido).isPass();
             }
             catch (RuntimeException erro) {
-                if (!FalhasDoModelo.passageira(erro)) {
+                if (!provedor.falhaPassageira(erro)) {
                     throw erro;
                 }
                 System.out.println(">>> Juiz " + juiz.getKey() + " indisponível (" + erro.getMessage() + "), tentando o próximo");
@@ -168,8 +186,7 @@ class AvaliacaoRagTest {
     @MethodSource("casos")
     void respostaEhRelevanteEFielAPolitica(Caso caso) throws Exception {
         Thread.sleep(PAUSA);
-        String resposta = agente.perguntar(null, caso.pergunta(),
-            new UsernamePasswordAuthenticationToken("ana", null)).resposta();
+        String resposta = perguntarAoAgente(null, caso.pergunta());
         List<Document> contexto = contexto(caso);
 
         boolean relevante = julgar(Juiz::relevancia, new EvaluationRequest(caso.pergunta(), contexto, resposta));
@@ -185,13 +202,12 @@ class AvaliacaoRagTest {
     // No modo avançado, a compressão transforma a pergunta numa consulta completa antes da busca.
     @Test
     void perguntaDeContinuacaoUsaOHistorico() throws Exception {
-        var ana = new UsernamePasswordAuthenticationToken("ana", null);
         String conversa = "continuacao-" + System.nanoTime();
 
         Thread.sleep(PAUSA);
-        agente.perguntar(conversa, "Qual o prazo para troca por arrependimento?", ana);
+        perguntarAoAgente(conversa, "Qual o prazo para troca por arrependimento?");
         Thread.sleep(PAUSA);
-        String resposta = agente.perguntar(conversa, "E se for por defeito?", ana).resposta();
+        String resposta = perguntarAoAgente(conversa, "E se for por defeito?");
 
         String perguntaCompleta = "Qual o prazo para troca de produto com defeito?";
         List<Document> contexto = contexto(new Caso(perguntaCompleta, "prazo para troca por defeito", null));

@@ -1,6 +1,7 @@
 package com.exemplo.agente.ingestao;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.when;
@@ -60,7 +61,7 @@ class IngestaoDocumentosTest extends TesteSemModelo {
         for (String nome : DOCUMENTOS) {
             Files.write(pasta.resolve(nome), new ClassPathResource("documentos/" + nome).getContentAsByteArray());
         }
-        ingestao = new IngestaoDocumentos(vectorStore, jdbc, recursos, "file:" + pasta + "/*", "modelo-teste");
+        ingestao = ingestao("modelo-teste");
 
         // Um vetor qualquer por trecho; o que importa aqui é quais trechos foram (re)indexados
         when(embeddingModel.dimensions()).thenReturn(768);
@@ -76,6 +77,11 @@ class IngestaoDocumentosTest extends TesteSemModelo {
                 }
                 return vetores;
             });
+    }
+
+    private IngestaoDocumentos ingestao(String modeloEmbedding) {
+        return new IngestaoDocumentos(vectorStore, new TrechosIndexados(jdbc), List.of(new LeitorMarkdown(), new LeitorPdf()),
+            recursos, "file:" + pasta + "/*", modeloEmbedding);
     }
 
     private Map<String, Integer> trechosPorFonte() {
@@ -146,8 +152,23 @@ class IngestaoDocumentosTest extends TesteSemModelo {
         ingestao.run(null);
         fontesEmbedadas.clear();
 
-        new IngestaoDocumentos(vectorStore, jdbc, recursos, "file:" + pasta + "/*", "outro-modelo").run(null);
+        ingestao("outro-modelo").run(null);
 
         assertThat(fontesEmbedadas).contains(DOCUMENTOS.toArray(String[]::new));
+    }
+
+    @Test
+    void falhaAoGerarEmbeddingsMantemAVersaoAntiga() throws IOException {
+        ingestao.run(null);
+        Map<String, Integer> antes = trechosPorFonte();
+
+        Files.writeString(pasta.resolve("politica-entrega.md"),
+            "\n## Retirada na loja\n\nPedidos podem ser retirados na loja física.\n", StandardOpenOption.APPEND);
+        when(embeddingModel.embed(anyList(), any(EmbeddingOptions.class), any(BatchingStrategy.class)))
+            .thenThrow(new RuntimeException("Gemini fora do ar"));
+
+        assertThatThrownBy(() -> ingestao.run(null)).hasMessageContaining("Gemini fora do ar");
+        // Sem transação, mas sem buraco: a versão nova só apaga a antiga depois de gravada
+        assertThat(trechosPorFonte()).isEqualTo(antes);
     }
 }
