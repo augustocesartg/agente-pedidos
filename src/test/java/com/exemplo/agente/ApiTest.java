@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.annotation.Value;
 
+import com.exemplo.agente.agente.guardrail.GuardrailEntrada;
+
 /** A API vista de fora, por HTTP: segurança, validação, guardrail e o servidor MCP. */
 class ApiTest extends TesteSemModelo {
 
@@ -73,7 +75,7 @@ class ApiTest extends TesteSemModelo {
         var resposta = post("/agente", ANA, "{\"mensagem\":\"Meu CPF é 123.456.789-00\"}");
 
         assertThat(resposta.statusCode()).isEqualTo(200);
-        assertThat(resposta.body()).contains(AgenteService.MENSAGEM_BLOQUEIO);
+        assertThat(resposta.body()).contains(GuardrailEntrada.MENSAGEM_BLOQUEIO);
         modeloNaoFoiChamado();
     }
 

@@ -12,6 +12,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import com.exemplo.agente.pedido.Pedido;
+import com.exemplo.agente.pedido.PedidoRepository;
+import com.exemplo.agente.pedido.StatusPedido;
+
 /**
  * Base dos testes rápidos: aplicação inteira e Postgres real, mas com os modelos (chat e embeddings) simulados.
  * Todas as subclasses usam a mesma configuração, então o Spring reaproveita um único contexto e container.
@@ -19,16 +23,16 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("semmodelo")
 @Import(ContainersDeTeste.class)
-abstract class TesteSemModelo {
+public abstract class TesteSemModelo {
 
     @MockitoBean
-    ChatModel chatModel;
+    protected ChatModel chatModel;
 
     @MockitoBean
-    EmbeddingModel embeddingModel;
+    protected EmbeddingModel embeddingModel;
 
     @Autowired
-    PedidoRepository pedidos;
+    protected PedidoRepository pedidos;
 
     // Cada teste começa com os pedidos da carga inicial, mesmo que outro teste tenha cancelado algum
     @BeforeEach
@@ -36,15 +40,15 @@ abstract class TesteSemModelo {
         restaurar(pedidos);
     }
 
-    static void restaurar(PedidoRepository pedidos) {
+    public static void restaurar(PedidoRepository pedidos) {
         pedidos.saveAll(List.of(
-            new Pedido(1L, 42L, Pedido.PENDENTE, new BigDecimal("150.00")),
-            new Pedido(2L, 42L, Pedido.ENTREGUE, new BigDecimal("89.90")),
-            new Pedido(3L, 42L, Pedido.PENDENTE, new BigDecimal("320.50")),
-            new Pedido(4L, 7L, Pedido.PENDENTE, new BigDecimal("45.00"))));
+            new Pedido(1L, 42L, StatusPedido.PENDENTE, new BigDecimal("150.00")),
+            new Pedido(2L, 42L, StatusPedido.ENTREGUE, new BigDecimal("89.90")),
+            new Pedido(3L, 42L, StatusPedido.PENDENTE, new BigDecimal("320.50")),
+            new Pedido(4L, 7L, StatusPedido.PENDENTE, new BigDecimal("45.00"))));
     }
 
-    String statusDo(long pedidoId) {
+    protected StatusPedido statusDo(long pedidoId) {
         return pedidos.findById(pedidoId).orElseThrow().getStatus();
     }
 }

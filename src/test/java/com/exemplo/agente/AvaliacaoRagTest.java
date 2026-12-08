@@ -33,6 +33,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
+import com.exemplo.agente.agente.AgenteService;
+import com.exemplo.agente.agente.modelo.FalhasDoModelo;
+import com.exemplo.agente.pedido.PedidoRepository;
+import com.exemplo.agente.agente.rag.PoliticaTools;
+import com.exemplo.agente.agente.Prompts;
+
 /**
  * Avaliação do RAG com um modelo como juiz: em vez de procurar palavras na resposta, outro modelo
  * julga se ela é relevante para a pergunta e se cada afirmação é sustentada pelos trechos da política.
@@ -220,7 +226,7 @@ class AvaliacaoRagTest {
 
     private List<Document> contexto(Caso caso) {
         List<Document> documentos = new ArrayList<>();
-        politica.consultarPolitica(caso.buscaNaPolitica(), null, null).trechos()
+        politica.consultarPolitica(caso.buscaNaPolitica(), null).trechos()
             .forEach(t -> documentos.add(new Document(t.texto())));
         if (caso.fatosDoPedido() != null) {
             documentos.add(new Document(caso.fatosDoPedido()));

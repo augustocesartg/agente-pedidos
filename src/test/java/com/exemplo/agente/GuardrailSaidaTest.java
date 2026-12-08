@@ -25,9 +25,15 @@ import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
-import com.exemplo.agente.RespostaAgente.AcaoSugerida;
+import com.exemplo.agente.agente.RespostaAgente.AcaoSugerida;
 
 import io.micrometer.core.instrument.MeterRegistry;
+
+import com.exemplo.agente.agente.AgenteService;
+import com.exemplo.agente.agente.ferramentas.FerramentasChamadas;
+import com.exemplo.agente.agente.guardrail.PedidosDeOutroCliente;
+import com.exemplo.agente.agente.guardrail.PoliticaSemConsulta;
+import com.exemplo.agente.agente.RespostaAgente;
 
 /** A resposta do modelo é conferida antes de chegar ao cliente (ana é a cliente 42, dona dos pedidos 1 a 3). */
 class GuardrailSaidaTest extends TesteSemModelo {
@@ -53,7 +59,7 @@ class GuardrailSaidaTest extends TesteSemModelo {
         double antes = metricas.counter("agente.guardrail", "tipo", "pedido-de-outro-cliente").count();
 
         assertThat(perguntar("Quais são os meus pedidos?").resposta())
-            .isEqualTo(GuardrailSaida.MENSAGEM_PEDIDO_DE_OUTRO_CLIENTE);
+            .isEqualTo(PedidosDeOutroCliente.MENSAGEM);
         assertThat(metricas.counter("agente.guardrail", "tipo", "pedido-de-outro-cliente").count())
             .isEqualTo(antes + 1);
     }
@@ -64,7 +70,7 @@ class GuardrailSaidaTest extends TesteSemModelo {
 
         RespostaAgente resposta = perguntar("Quais são os meus pedidos?");
 
-        assertThat(resposta.resposta()).isEqualTo(GuardrailSaida.MENSAGEM_PEDIDO_DE_OUTRO_CLIENTE);
+        assertThat(resposta.resposta()).isEqualTo(PedidosDeOutroCliente.MENSAGEM);
         assertThat(resposta.pedidosCitados()).isEmpty();
     }
 
@@ -91,14 +97,14 @@ class GuardrailSaidaTest extends TesteSemModelo {
 
         RespostaAgente resposta = perguntar("A partir de qual valor o frete é grátis?");
 
-        assertThat(resposta.resposta()).isEqualTo(GuardrailSaida.MENSAGEM_POLITICA_NAO_CONFIRMADA);
+        assertThat(resposta.resposta()).isEqualTo(PoliticaSemConsulta.MENSAGEM);
         assertThat(resposta.acaoSugerida()).isEqualTo(AcaoSugerida.CONTATAR_ATENDIMENTO);
 
         ArgumentCaptor<Prompt> prompts = ArgumentCaptor.forClass(Prompt.class);
         verify(chatModel, times(2)).call(prompts.capture());
         // O Spring AI acrescenta depois as instruções do formato JSON, por isso "contains"
         assertThat(prompts.getAllValues().get(1).getUserMessage().getText())
-            .contains(GuardrailSaida.LEMBRETE_CONSULTAR_POLITICA);
+            .contains(PoliticaSemConsulta.LEMBRETE);
     }
 
     @Test
@@ -139,15 +145,14 @@ class GuardrailSaidaTest extends TesteSemModelo {
 
     /**
      * O modelo simulado não chama ferramentas de verdade. Para simular que chamou, anota a ferramenta
-     * no ContextoAgente que o ChatClient coloca nas opções do prompt, como a ferramenta real faria.
+     * no FerramentasChamadas que o ChatClient coloca nas opções do prompt, como o decorator faria.
      */
     private static Answer<ChatResponse> responde(String json, String ferramentaChamada) {
         return invocacao -> {
             if (ferramentaChamada != null) {
                 Prompt prompt = invocacao.getArgument(0);
                 var toolContext = ((ToolCallingChatOptions) prompt.getOptions()).getToolContext();
-                ContextoAgente.de(new ToolContext(toolContext))
-                    .registrarFerramenta(ferramentaChamada);
+                FerramentasChamadas.de(new ToolContext(toolContext)).registrar(ferramentaChamada);
             }
             return new ChatResponse(List.of(new Generation(new AssistantMessage(json))));
         };

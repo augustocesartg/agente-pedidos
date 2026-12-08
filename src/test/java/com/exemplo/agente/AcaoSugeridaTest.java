@@ -16,7 +16,11 @@ import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
-import com.exemplo.agente.RespostaAgente.AcaoSugerida;
+import com.exemplo.agente.agente.RespostaAgente.AcaoSugerida;
+
+import com.exemplo.agente.agente.AgenteService;
+import com.exemplo.agente.pedido.CancelamentosPendentes;
+import com.exemplo.agente.agente.ContextoAgente;
 
 /** CONFIRMAR_CANCELAMENTO vem do estado real da conversa, não da escolha do modelo. */
 class AcaoSugeridaTest extends TesteSemModelo {
@@ -45,7 +49,7 @@ class AcaoSugeridaTest extends TesteSemModelo {
 
     @Test
     void comCancelamentoPendenteAAcaoEhConfirmarMesmoQueOModeloDigaOutraCoisa() {
-        pendentes.registrar(new ContextoAgente(42L, ContextoAgente.chaveDaConversa("ana", conversa), "requisicao-anterior"), 3L);
+        pendentes.registrar(ContextoAgente.chaveDaConversa("ana", conversa), "requisicao-anterior", 3L);
         modeloSugere(AcaoSugerida.CONTATAR_ATENDIMENTO);
 
         assertThat(acaoDaResposta()).isEqualTo(AcaoSugerida.CONFIRMAR_CANCELAMENTO);
@@ -68,7 +72,7 @@ class AcaoSugeridaTest extends TesteSemModelo {
     @Test
     void pendenciaDeOutroUsuarioNaoInfluencia() {
         // Mesmo conversaId, mas do bruno: a chave da conversa inclui o usuário
-        pendentes.registrar(new ContextoAgente(7L, ContextoAgente.chaveDaConversa("bruno", conversa), "requisicao-do-bruno"), 4L);
+        pendentes.registrar(ContextoAgente.chaveDaConversa("bruno", conversa), "requisicao-do-bruno", 4L);
         modeloSugere(AcaoSugerida.NENHUMA);
 
         assertThat(acaoDaResposta()).isEqualTo(AcaoSugerida.NENHUMA);

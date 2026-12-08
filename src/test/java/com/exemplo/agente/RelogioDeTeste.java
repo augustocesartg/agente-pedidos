@@ -7,11 +7,11 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 
 /** Relógio que só anda quando o teste manda: prazos e janelas de tempo sem Thread.sleep. */
-class RelogioDeTeste extends Clock {
+public class RelogioDeTeste extends Clock {
 
     private Instant agora = Instant.parse("2026-01-01T12:00:00Z");
 
-    void avancar(Duration tempo) {
+    public void avancar(Duration tempo) {
         agora = agora.plus(tempo);
     }
 

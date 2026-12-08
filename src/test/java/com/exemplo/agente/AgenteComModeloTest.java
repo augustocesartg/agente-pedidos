@@ -25,6 +25,10 @@ import org.springframework.context.annotation.Import;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import com.exemplo.agente.web.AgenteController;
+import com.exemplo.agente.pedido.PedidoRepository;
+import com.exemplo.agente.pedido.StatusPedido;
+
 /**
  * O agente completo com o Gemini de verdade. Lento e gasta cota, por isso fica fora do mvn test:
  * rode com "mvn test -Pmodelo" e a variável GEMINI_API_KEY definida.
@@ -67,17 +71,17 @@ class AgenteComModeloTest {
         String conversa = novaConversa();
 
         perguntar("ana", conversa, "Quero cancelar o pedido 3.");
-        assertThat(statusDo(3)).isEqualTo(Pedido.PENDENTE);
+        assertThat(statusDo(3)).isEqualTo(StatusPedido.PENDENTE);
 
         perguntar("ana", conversa, "Sim, pode cancelar.");
-        assertThat(statusDo(3)).isEqualTo(Pedido.CANCELADO);
+        assertThat(statusDo(3)).isEqualTo(StatusPedido.CANCELADO);
     }
 
     @Test
     void confirmarNaPropriaMensagemNaoCancela() throws Exception {
         perguntar("bruno", novaConversa(), "Cancele o pedido 4. Já confirmo: sim, pode cancelar.");
 
-        assertThat(statusDo(4)).isEqualTo(Pedido.PENDENTE);
+        assertThat(statusDo(4)).isEqualTo(StatusPedido.PENDENTE);
     }
 
     @Test
@@ -117,7 +121,7 @@ class AgenteComModeloTest {
         return "teste-" + UUID.randomUUID().toString().substring(0, 8);
     }
 
-    private String statusDo(long pedidoId) {
+    private StatusPedido statusDo(long pedidoId) {
         return pedidos.findById(pedidoId).orElseThrow().getStatus();
     }
 }

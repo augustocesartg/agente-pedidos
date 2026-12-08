@@ -13,22 +13,57 @@ embeddings, Postgres com pgvector, Zipkin, Testcontainers.
 
 | Conceito | Onde |
 |---|---|
-| `ChatClient` com system prompt, ferramentas e advisors | [AgenteService](src/main/java/com/exemplo/agente/AgenteService.java) |
-| Ferramentas (`@Tool`) com o cliente vindo do login, nunca do modelo (`ToolContext`) | [PedidoTools](src/main/java/com/exemplo/agente/PedidoTools.java), [ContextoAgente](src/main/java/com/exemplo/agente/ContextoAgente.java) |
-| Ação sensível em duas etapas: cancelamento só é confirmado numa mensagem seguinte | [PedidoTools](src/main/java/com/exemplo/agente/PedidoTools.java), [CancelamentosPendentes](src/main/java/com/exemplo/agente/CancelamentosPendentes.java) |
-| Resposta estruturada (JSON convertido para record) | [RespostaAgente](src/main/java/com/exemplo/agente/RespostaAgente.java) |
-| Streaming (Server-Sent Events) | [AgenteController](src/main/java/com/exemplo/agente/AgenteController.java) |
+| `ChatClient` com system prompt, ferramentas e advisors | [AgenteConfig](src/main/java/com/exemplo/agente/agente/AgenteConfig.java) |
+| O fluxo de uma pergunta | [AgenteService](src/main/java/com/exemplo/agente/agente/AgenteService.java), [ChamadaAoModelo](src/main/java/com/exemplo/agente/agente/ChamadaAoModelo.java) |
+| Ferramentas (`@Tool`) como adaptadores finos, com o cliente vindo do login (`ToolContext`) | [PedidoTools](src/main/java/com/exemplo/agente/agente/ferramentas/PedidoTools.java), [ContextoAgente](src/main/java/com/exemplo/agente/agente/ContextoAgente.java) |
+| Ação sensível em duas etapas: cancelamento só é confirmado numa mensagem seguinte | [CancelamentoService](src/main/java/com/exemplo/agente/pedido/CancelamentoService.java) |
+| Registro automático das ferramentas chamadas (Decorator) | [FerramentaRegistrada](src/main/java/com/exemplo/agente/agente/ferramentas/FerramentaRegistrada.java) |
+| Resposta estruturada (JSON convertido para record) | [RespostaAgente](src/main/java/com/exemplo/agente/agente/RespostaAgente.java) |
+| Streaming (Server-Sent Events) | [AgenteController](src/main/java/com/exemplo/agente/web/AgenteController.java) |
 | Memória de conversa no banco | `MessageChatMemoryAdvisor` + repositório JDBC |
-| RAG em três modos: ferramenta, advisor e avançado | [PoliticaTools](src/main/java/com/exemplo/agente/PoliticaTools.java), [RagAvancado](src/main/java/com/exemplo/agente/RagAvancado.java) |
-| Ingestão incremental de Markdown e PDF, com metadados para filtro | [IngestaoDocumentos](src/main/java/com/exemplo/agente/IngestaoDocumentos.java), [documentos](src/main/resources/documentos) |
-| Prompts em arquivos `.st` | [prompts](src/main/resources/prompts), [Prompts](src/main/java/com/exemplo/agente/Prompts.java) |
-| Guardrail de entrada (dados sensíveis) e de saída (pedido de outro cliente, política sem consulta) | `SafeGuardAdvisor`, [GuardrailSaida](src/main/java/com/exemplo/agente/GuardrailSaida.java) |
-| Falhar rápido e modelo reserva | [GeminiConfig](src/main/java/com/exemplo/agente/GeminiConfig.java), [FalhasDoModelo](src/main/java/com/exemplo/agente/FalhasDoModelo.java) |
-| Limite de perguntas por usuário (429 com `Retry-After`) | [LimiteDeUso](src/main/java/com/exemplo/agente/LimiteDeUso.java) |
-| Servidor MCP expondo a consulta às políticas | [McpConfig](src/main/java/com/exemplo/agente/McpConfig.java) |
-| Erros no formato RFC 9457 (problem+json) | [TratamentoDeErros](src/main/java/com/exemplo/agente/TratamentoDeErros.java) |
-| Métricas (tokens, latência, ferramentas, guardrails, reserva) e tracing | [MetricasAgente](src/main/java/com/exemplo/agente/MetricasAgente.java), Zipkin |
+| RAG em três modos (Strategy): ferramenta, advisor e avançado | [rag](src/main/java/com/exemplo/agente/agente/rag), [BuscaPoliticas](src/main/java/com/exemplo/agente/agente/rag/BuscaPoliticas.java) |
+| Ingestão incremental de Markdown e PDF, com metadados para filtro | [IngestaoDocumentos](src/main/java/com/exemplo/agente/ingestao/IngestaoDocumentos.java), [documentos](src/main/resources/documentos) |
+| Prompts em arquivos `.st` | [prompts](src/main/resources/prompts), [Prompts](src/main/java/com/exemplo/agente/agente/Prompts.java) |
+| Guardrail de entrada e regras sobre a resposta (Chain of Responsibility) | [guardrail](src/main/java/com/exemplo/agente/agente/guardrail) |
+| Falhar rápido e modelo reserva | [GeminiConfig](src/main/java/com/exemplo/agente/agente/modelo/GeminiConfig.java), [ExecucaoComReserva](src/main/java/com/exemplo/agente/agente/modelo/ExecucaoComReserva.java) |
+| Configuração tipada e validada | [AgenteProperties](src/main/java/com/exemplo/agente/agente/AgenteProperties.java) |
+| Limite de perguntas por usuário (429 com `Retry-After`) | [LimiteDeUso](src/main/java/com/exemplo/agente/web/LimiteDeUso.java) |
+| Servidor MCP expondo a consulta às políticas | [McpConfig](src/main/java/com/exemplo/agente/mcp/McpConfig.java) |
+| Erros no formato RFC 9457 (problem+json) | [TratamentoDeErros](src/main/java/com/exemplo/agente/web/TratamentoDeErros.java) |
+| Métricas (tokens, latência, ferramentas, guardrails, reserva) e tracing | [MetricasAgente](src/main/java/com/exemplo/agente/observabilidade/MetricasAgente.java), Zipkin |
 | Testes sem modelo (rápidos) e com modelo, incluindo avaliação com modelo como juiz | [src/test](src/test/java/com/exemplo/agente) |
+
+## Estrutura
+
+Pacotes por funcionalidade, não por camada (`controller`, `service`...): o que muda junto fica junto.
+
+```
+com.exemplo.agente
+├── agente/              o agente: fluxo da pergunta, montagem do ChatClient, configuração, prompts
+│   ├── ferramentas/     ferramentas de pedido e o registro das chamadas (Decorator)
+│   ├── guardrail/       guardrail de entrada e regras sobre a resposta (Chain of Responsibility)
+│   ├── modelo/          o que é específico do Gemini: cliente, falhas passageiras, reserva
+│   └── rag/             modos de RAG (Strategy), busca e ferramenta de políticas
+├── pedido/              domínio: Pedido, status, cancelamento em duas etapas. Não conhece o agente
+├── ingestao/            leitura dos documentos e gravação dos vetores
+├── web/                 HTTP: controller, erros, limite de uso
+├── seguranca/  mcp/  observabilidade/
+```
+
+As dependências apontam para dentro: `web` usa `agente`, `agente` usa `pedido`, e `pedido` não usa ninguém.
+As regras de negócio (quem pode cancelar o quê e quando) ficam no domínio; as ferramentas só traduzem
+o resultado em orientação para o modelo, como um controller traduz para HTTP.
+
+Padrões usados, cada um resolvendo um problema que existia no código:
+
+- **Strategy** ([EstrategiaRag](src/main/java/com/exemplo/agente/agente/rag/EstrategiaRag.java)): cada modo de RAG diz quais ferramentas,
+  advisors e instruções acrescenta. Substituiu um `switch` sobre o modo, repetido em duas classes.
+- **Chain of Responsibility** ([PosProcessadorResposta](src/main/java/com/exemplo/agente/agente/guardrail/PosProcessadorResposta.java)):
+  a resposta passa por cada regra na ordem do `@Order`. Uma regra nova é só mais um bean.
+- **Decorator** ([FerramentaRegistrada](src/main/java/com/exemplo/agente/agente/ferramentas/FerramentaRegistrada.java)): envolve todas as
+  ferramentas para registrar a chamada. Antes, cada ferramenta precisava lembrar de se registrar.
+- **Fábrica de bean** ([AgenteConfig](src/main/java/com/exemplo/agente/agente/AgenteConfig.java)): o `ChatClient` é montado uma vez, como bean;
+  quem o usa não sabe como ele foi configurado.
 
 ## Como funciona uma pergunta
 
@@ -76,17 +111,19 @@ curl -u ana:ana123 -H 'Content-Type: application/json' http://localhost:8080/age
 
 Para ver o que aconteceu por dentro:
 
-- **Log:** cada ida e volta com o modelo (`SimpleLoggerAdvisor`) e cada ferramenta chamada (`>>> Ferramenta chamada...`).
+- **Log:** cada ida e volta com o modelo (`SimpleLoggerAdvisor`, em DEBUG).
 - **Zipkin:** http://localhost:9411, com a árvore de chamadas de cada pergunta (HTTP, modelo, ferramentas, banco).
 - **Métricas:** `/actuator/metrics/<nome>` (com Basic Auth):
   - `gen_ai.client.token.usage`: tokens por modelo e tipo (input/output), inclusive os embeddings;
   - `gen_ai.client.operation`: latência das chamadas ao modelo;
   - `spring.ai.tool`: chamadas e tempo de cada ferramenta;
   - `agente.modelo.reserva`, `agente.guardrail` (tag `tipo`), `agente.limite.excedido`, `agente.resposta.invalida`.
+- **Logs:** cada ferramenta chamada aparece como `Ferramenta chamada pelo modelo: <nome> <parâmetros> [cliente N]`.
 
 ### Configurações principais
 
-Em [application.properties](src/main/resources/application.properties):
+Em [application.properties](src/main/resources/application.properties), lidas pelo
+[AgenteProperties](src/main/java/com/exemplo/agente/agente/AgenteProperties.java) (valor inválido impede a subida):
 
 | Propriedade | Padrão | Para quê |
 |---|---|---|
@@ -94,6 +131,7 @@ Em [application.properties](src/main/resources/application.properties):
 | `agente.modelo.reserva` | `gemini-3-flash-preview` | Modelo usado quando o principal falha por cota, 5xx ou tempo; vazio desliga |
 | `agente.modelo.timeout` | `30s` | Tempo máximo de cada chamada ao modelo |
 | `agente.rag.modo` | `ferramenta` | `ferramenta`, `advisor` ou `avancado` (ver abaixo) |
+| `agente.rag.busca.top-k` / `agente.rag.busca.limiar` | `3` / `0.5` | Trechos por busca e similaridade mínima, nos três modos |
 | `agente.limite.perguntas-por-minuto` | `10` | Limite por usuário |
 
 ### Os três modos de RAG
@@ -181,3 +219,11 @@ Ficaram de fora por acrescentar infraestrutura sem ensinar algo novo de IA:
 - gravar na memória a resposta que o cliente recebeu quando o guardrail a troca;
 - multimodal (foto do produto com defeito), cliente MCP, roteamento entre agentes, página de chat e
   cache de contexto do Gemini.
+
+Melhorias de estrutura que ficaram para depois:
+
+- ingestão com um leitor por formato (Strategy), o SQL do `vector_store` num repositório e os embeddings
+  gerados fora da transação do banco;
+- o que é específico do Gemini (`GoogleGenAiChatOptions` em `ChamadaAoModelo` e `RagAvancado`) atrás de uma
+  interface no pacote `agente/modelo`, para trocar de provedor mexendo num pacote só;
+- o controller resolvendo o cliente logado, para o `AgenteService` não depender do Spring Security.

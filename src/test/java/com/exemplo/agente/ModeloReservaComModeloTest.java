@@ -26,6 +26,8 @@ import org.springframework.context.annotation.Import;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import com.exemplo.agente.web.AgenteController;
+
 /**
  * O agente rodando só com o modelo reserva. Garante que ele consulta as ferramentas em vez de responder
  * de memória: os modelos "lite" testados respondiam sem chamar nenhuma ferramenta e inventavam prazos

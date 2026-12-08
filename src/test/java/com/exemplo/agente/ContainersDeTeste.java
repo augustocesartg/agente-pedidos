@@ -11,7 +11,7 @@ import org.testcontainers.utility.DockerImageName;
  * O @ServiceConnection passa a URL, o usuário e a senha do container para o Spring Boot.
  */
 @TestConfiguration(proxyBeanMethods = false)
-class ContainersDeTeste {
+public class ContainersDeTeste {
 
     @Bean
     @ServiceConnection
