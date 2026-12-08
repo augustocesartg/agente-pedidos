@@ -1,0 +1,14 @@
+# Build
+target/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Sistema
+.DS_Store
+
+# Variáveis locais (chaves ficam em variáveis de ambiente, nunca no repositório)
+.env
+*.env

@@ -1,0 +1,41 @@
+name: Testes
+
+on:
+  push:
+  pull_request:
+  # Os testes com o Gemini de verdade só rodam quando disparados à mão, na aba Actions
+  workflow_dispatch:
+    inputs:
+      com-modelo:
+        description: "Rodar também os testes com o modelo (exige o secret GEMINI_API_KEY)"
+        type: boolean
+        default: false
+
+jobs:
+  rapidos:
+    # Modelo simulado e banco no Testcontainers (o Docker já vem no runner): não precisa de chave
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: mvn -B test
+
+  com-modelo:
+    if: github.event_name == 'workflow_dispatch' && inputs.com-modelo
+    needs: rapidos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # A chave vem dos secrets do repositório (Settings > Secrets and variables > Actions), nunca do código
+      - run: mvn -B test -Pmodelo
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
